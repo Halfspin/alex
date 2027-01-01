@@ -18,14 +18,10 @@ variable "vector_bucket" {
   type        = string
 }
 
-variable "bedrock_model_id" {
-  description = "Bedrock model ID to use for agents"
+variable "openai_model" {
+  description = "OpenAI model used for agents"
   type        = string
-}
-
-variable "bedrock_region" {
-  description = "AWS region for Bedrock"
-  type        = string
+  default     = "gpt-6-luna"
 }
 
 variable "sagemaker_endpoint" {

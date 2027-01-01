@@ -240,8 +240,7 @@ resource "aws_lambda_function" "planner" {
       AURORA_SECRET_ARN  = var.aurora_secret_arn
       DATABASE_NAME      = "alex"
       VECTOR_BUCKET      = var.vector_bucket
-      BEDROCK_MODEL_ID   = var.bedrock_model_id
-      BEDROCK_REGION     = var.bedrock_region
+      OPENAI_MODEL       = var.openai_model
       DEFAULT_AWS_REGION = var.aws_region
       SAGEMAKER_ENDPOINT = var.sagemaker_endpoint
       POLYGON_API_KEY    = var.polygon_api_key
@@ -290,8 +289,7 @@ resource "aws_lambda_function" "tagger" {
       AURORA_CLUSTER_ARN = var.aurora_cluster_arn
       AURORA_SECRET_ARN  = var.aurora_secret_arn
       DATABASE_NAME      = "alex"
-      BEDROCK_MODEL_ID   = var.bedrock_model_id
-      BEDROCK_REGION     = var.bedrock_region
+      OPENAI_MODEL       = var.openai_model
       DEFAULT_AWS_REGION = var.aws_region
       # LangFuse observability (optional)
       LANGFUSE_PUBLIC_KEY = var.langfuse_public_key
@@ -330,8 +328,7 @@ resource "aws_lambda_function" "reporter" {
       AURORA_CLUSTER_ARN = var.aurora_cluster_arn
       AURORA_SECRET_ARN  = var.aurora_secret_arn
       DATABASE_NAME      = "alex"
-      BEDROCK_MODEL_ID   = var.bedrock_model_id
-      BEDROCK_REGION     = var.bedrock_region
+      OPENAI_MODEL       = var.openai_model
       DEFAULT_AWS_REGION = var.aws_region
       SAGEMAKER_ENDPOINT = var.sagemaker_endpoint
       # LangFuse observability (optional)
@@ -371,8 +368,7 @@ resource "aws_lambda_function" "charter" {
       AURORA_CLUSTER_ARN = var.aurora_cluster_arn
       AURORA_SECRET_ARN  = var.aurora_secret_arn
       DATABASE_NAME      = "alex"
-      BEDROCK_MODEL_ID   = var.bedrock_model_id
-      BEDROCK_REGION     = var.bedrock_region
+      OPENAI_MODEL       = var.openai_model
       DEFAULT_AWS_REGION = var.aws_region
       # LangFuse observability (optional)
       LANGFUSE_PUBLIC_KEY = var.langfuse_public_key
@@ -411,8 +407,7 @@ resource "aws_lambda_function" "retirement" {
       AURORA_CLUSTER_ARN = var.aurora_cluster_arn
       AURORA_SECRET_ARN  = var.aurora_secret_arn
       DATABASE_NAME      = "alex"
-      BEDROCK_MODEL_ID   = var.bedrock_model_id
-      BEDROCK_REGION     = var.bedrock_region
+      OPENAI_MODEL       = var.openai_model
       DEFAULT_AWS_REGION = var.aws_region
       # LangFuse observability (optional)
       LANGFUSE_PUBLIC_KEY = var.langfuse_public_key

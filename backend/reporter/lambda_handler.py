@@ -9,9 +9,10 @@ import logging
 from typing import Dict, Any
 from datetime import datetime
 
-from agents import Agent, Runner, trace
+from agents import Agent, ModelSettings, OpenAIResponsesModel, Runner, trace
+from openai.types.shared import Reasoning
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-from litellm.exceptions import RateLimitError
+from openai import AsyncOpenAI, RateLimitError
 from judge import evaluate
 
 GUARD_AGAINST_SCORE = 0.3  # Guard against score being too low
@@ -56,16 +57,21 @@ async def run_reporter_agent(
 
     # Run agent with context
     with trace("Reporter Agent"):
-        agent = Agent[ReporterContext](  # Specify the context type
-            name="Report Writer", instructions=REPORTER_INSTRUCTIONS, model=model, tools=tools
-        )
+        async with AsyncOpenAI() as client:
+            agent = Agent[ReporterContext](
+                model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
+                name="Report Writer",
+                instructions=REPORTER_INSTRUCTIONS,
+                model=OpenAIResponsesModel(model=model, openai_client=client),
+                tools=tools,
+            )
 
-        result = await Runner.run(
-            agent,
-            input=task,
-            context=context,  # Pass the context
-            max_turns=10,
-        )
+            result = await Runner.run(
+                agent,
+                input=task,
+                context=context,
+                max_turns=10,
+            )
 
         response = result.final_output
 

@@ -9,10 +9,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-def run_command(cmd, cwd):
+def run_command(cmd, cwd, env):
     """Run a command and capture output."""
     print(f"Running in {cwd}: {' '.join(cmd)}")
-    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return result.returncode == 0, result.stdout, result.stderr
 
 def test_agent(agent_name, test_file="test_simple.py"):
@@ -32,11 +32,16 @@ def test_agent(agent_name, test_file="test_simple.py"):
     # Set environment for mocked lambdas
     env = os.environ.copy()
     env['MOCK_LAMBDAS'] = 'true'
+    # Captured output must use the same encoding as subprocess decoding on Windows.
+    env['PYTHONIOENCODING'] = 'utf-8'
+    # Let uv select the agent environment instead of inheriting the parent one.
+    env.pop('VIRTUAL_ENV', None)
     
     # Run the test with uv
     success, stdout, stderr = run_command(
         ['uv', 'run', test_file],
-        cwd=str(agent_dir)
+        cwd=str(agent_dir),
+        env=env,
     )
     
     if success:
@@ -52,7 +57,11 @@ def test_agent(agent_name, test_file="test_simple.py"):
             # Show first error line
             error_lines = [l for l in stderr.split('\n') if l.strip()]
             if error_lines:
-                print(f"     Error: {error_lines[0][:100]}")
+                print("     Standard error:")
+                print(stderr.rstrip())
+        if stdout:
+            print("     Standard output:")
+            print(stdout.rstrip())
     
     return success
 

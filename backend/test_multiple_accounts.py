@@ -222,8 +222,9 @@ def test_multiple_accounts():
             print(f'\n🎯 Retirement Analysis: ✅ Generated')
     else:
         print(f'\n❌ Job failed with status: {status}')
-        if job_status.get('error'):
-            print(f'Error: {job_status["error"]}')
+        error = job_status.get('error_message') or job_status.get('error')
+        print(f'Job ID: {job_id}')
+        print(f'Error: {error or "No error message recorded"}')
     
     # Clean up
     print(f'\n🧹 Cleaning up test data...')

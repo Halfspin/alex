@@ -188,6 +188,7 @@ async def run_scale_test():
         elif status == 'failed':
             failed += 1
             print(f"❌ User {user['user_num']}: Failed - {result.get('error', 'Unknown')}")
+            print(f"   Job ID: {user['job_id']}")
         else:
             timed_out += 1
             print(f"⏱️ User {user['user_num']}: Timed out")

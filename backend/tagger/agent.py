@@ -7,11 +7,11 @@ from typing import Dict, List, Tuple
 import logging
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
-from agents import Agent, Runner, trace
-from agents.extensions.models.litellm_model import LitellmModel
+from agents import Agent, ModelSettings, Runner, trace
+from openai.types.shared import Reasoning
 from dotenv import load_dotenv
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-from litellm.exceptions import RateLimitError
+from openai import RateLimitError
 
 from src.schemas import InstrumentCreate
 from templates import TAGGER_INSTRUCTIONS, CLASSIFICATION_PROMPT
@@ -23,8 +23,7 @@ load_dotenv(override=True)
 logger = logging.getLogger(__name__)
 
 # Get configuration
-BEDROCK_MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-3-7-sonnet-20250219-v1:0")
-BEDROCK_REGION = os.getenv("BEDROCK_REGION", "us-west-2")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 
 
 class AllocationBreakdown(BaseModel):
@@ -129,13 +128,7 @@ async def classify_instrument(
     """
     try:
         # Initialize the model
-        model_id = BEDROCK_MODEL_ID
-
-        # Set region for LiteLLM Bedrock calls
-        bedrock_region = os.getenv("BEDROCK_REGION", "us-west-2")
-        os.environ["AWS_REGION_NAME"] = bedrock_region
-
-        model = LitellmModel(model=f"bedrock/{model_id}")
+        model = OPENAI_MODEL
 
         # Create the classification task
         task = CLASSIFICATION_PROMPT.format(
@@ -145,6 +138,7 @@ async def classify_instrument(
         # Run the agent (following gameplan pattern exactly)
         with trace(f"Classify {symbol}"):
             agent = Agent(
+                model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
                 name="InstrumentTagger",
                 instructions=TAGGER_INSTRUCTIONS,
                 model=model,

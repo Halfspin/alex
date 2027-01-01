@@ -9,9 +9,10 @@ import logging
 from typing import Dict, Any
 from datetime import datetime
 
-from agents import Agent, Runner, trace
+from agents import Agent, ModelSettings, OpenAIResponsesModel, Runner, trace
+from openai.types.shared import Reasoning
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-from litellm.exceptions import RateLimitError
+from openai import AsyncOpenAI, RateLimitError
 
 
 class AgentTemporaryError(Exception):
@@ -79,19 +80,22 @@ async def run_retirement_agent(job_id: str, portfolio_data: Dict[str, Any]) -> D
     
     # Run agent (simplified - no context)
     with trace("Retirement Agent"):
-        agent = Agent(
-            name="Retirement Specialist",
-            instructions=RETIREMENT_INSTRUCTIONS,
-            model=model,
-            tools=tools  # Empty list now
-        )
         
         try:
-            result = await Runner.run(
-                agent,
-                input=task,
-                max_turns=20
-            )
+            # Close the HTTP client before this invocation's event loop closes.
+            async with AsyncOpenAI() as client:
+                agent = Agent(
+                    model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
+                    name="Retirement Specialist",
+                    instructions=RETIREMENT_INSTRUCTIONS,
+                    model=OpenAIResponsesModel(model=model, openai_client=client),
+                    tools=tools
+                )
+                result = await Runner.run(
+                    agent,
+                    input=task,
+                    max_turns=20
+                )
         except (TimeoutError, asyncio.TimeoutError) as e:
             logger.warning(f"Retirement agent timeout: {e}")
             raise AgentTemporaryError(f"Timeout during agent execution: {e}")

@@ -156,8 +156,7 @@ resource "aws_lambda_function" "researcher" {
       OPENAI_API_KEY    = var.openai_api_key
       ALEX_API_ENDPOINT = var.alex_api_endpoint
       ALEX_API_KEY      = var.alex_api_key
-      BEDROCK_REGION    = var.bedrock_region
-      RESEARCHER_MODEL  = var.researcher_model
+      OPENAI_MODEL      = var.openai_model
       MCP_LOGGING       = var.mcp_logging
     }
   }

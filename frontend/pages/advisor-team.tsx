@@ -213,7 +213,7 @@ export default function AdvisorTeam() {
         setTimeout(() => {
           setProgress({
             stage: 'parallel',
-            message: 'Agents working in parallel...',
+            message: 'Agents working in parallel...This may take a few minutes.',
             activeAgents: ['Portfolio Analyst', 'Chart Specialist', 'Retirement Planner']
           });
         }, 5000);

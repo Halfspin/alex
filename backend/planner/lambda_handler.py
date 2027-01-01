@@ -8,9 +8,10 @@ import asyncio
 import logging
 from typing import Dict, Any
 
-from agents import Agent, Runner, trace
+from agents import Agent, ModelSettings, OpenAIResponsesModel, Runner, trace
+from openai.types.shared import Reasoning
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-from litellm.exceptions import RateLimitError
+from openai import AsyncOpenAI, RateLimitError
 
 try:
     from dotenv import load_dotenv
@@ -60,19 +61,22 @@ async def run_orchestrator(job_id: str) -> None:
         # Run the orchestrator
         with trace("Planner Orchestrator"):
             from agent import PlannerContext
-            agent = Agent[PlannerContext](
-                name="Financial Planner",
-                instructions=ORCHESTRATOR_INSTRUCTIONS,
-                model=model,
-                tools=tools
-            )
             
-            result = await Runner.run(
-                agent,
-                input=task,
-                context=context,
-                max_turns=20
-            )
+            # Keep connections on this invocation's event loop.
+            async with AsyncOpenAI() as client:
+                agent = Agent[PlannerContext](
+                    name="Financial Planner",
+                    instructions=ORCHESTRATOR_INSTRUCTIONS,
+                    model=OpenAIResponsesModel(model=model, openai_client=client),
+                    model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
+                    tools=tools
+                )
+                result = await Runner.run(
+                    agent,
+                    input=task,
+                    context=context,
+                    max_turns=20
+                )
             
             # The job isn't complete if any agent failed
             if context.failures:

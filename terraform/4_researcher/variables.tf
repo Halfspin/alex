@@ -32,16 +32,10 @@ variable "researcher_image_uri" {
   default     = ""
 }
 
-variable "bedrock_region" {
-  description = "AWS region used for Bedrock model inference"
+variable "openai_model" {
+  description = "OpenAI model identifier used by the researcher"
   type        = string
-  default     = "us-west-2"
-}
-
-variable "researcher_model" {
-  description = "Bedrock model identifier used by the researcher"
-  type        = string
-  default     = "bedrock/us.amazon.nova-pro-v1:0"
+  default     = "gpt-6-luna"
 }
 
 variable "mcp_logging" {

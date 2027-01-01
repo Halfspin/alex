@@ -1,8 +1,9 @@
-from agents import Agent, Runner
+from agents import Agent, ModelSettings, OpenAIResponsesModel, Runner
+from openai import AsyncOpenAI
+from openai.types.shared import Reasoning
 from pydantic import BaseModel, Field
 import os
 import logging
-from agents.extensions.models.litellm_model import LitellmModel
 
 logger = logging.getLogger()
 
@@ -17,15 +18,7 @@ class Evaluation(BaseModel):
 
 
 async def evaluate(original_instructions, original_task, original_output) -> Evaluation:
-    # Get model configuration
-    model_id = os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-3-7-sonnet-20250219-v1:0")
-    # Set region for LiteLLM Bedrock calls
-    bedrock_region = os.getenv("BEDROCK_REGION", "us-west-2")
-    logger.info(f"DEBUG: BEDROCK_REGION from env = {bedrock_region}")
-    os.environ["AWS_REGION_NAME"] = bedrock_region
-    logger.info(f"DEBUG: Set AWS_REGION_NAME to {bedrock_region}")
-
-    model = LitellmModel(model=f"bedrock/{model_id}")
+    model = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 
     instructions = """
 You are an Evaluation Agent that evaluates the quality of a financial report from a financial planning agent.
@@ -51,10 +44,15 @@ Evaluate this output and respond with your comments and score.
 
     try:
         logger.info("Judging financial report")
-        agent = Agent(
-            name="Judge Agent", instructions=instructions, model=model, output_type=Evaluation
-        )
-        result = await Runner.run(agent, input=task, max_turns=5)
+        async with AsyncOpenAI() as client:
+            agent = Agent(
+                model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
+                name="Judge Agent",
+                instructions=instructions,
+                model=OpenAIResponsesModel(model=model, openai_client=client),
+                output_type=Evaluation,
+            )
+            result = await Runner.run(agent, input=task, max_turns=5)
         return result.final_output_as(Evaluation)
     except Exception as e:
         logger.error(f"Error evaluating financial report: {e}")

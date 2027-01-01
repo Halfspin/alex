@@ -11,11 +11,10 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from agents import Agent, RunHooks, Runner, trace
-from agents.extensions.models.litellm_model import LitellmModel
+from agents import ModelSettings
+from openai.types.shared import Reasoning
 
-# Suppress LiteLLM warnings about optional dependencies
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("LiteLLM").setLevel(logging.CRITICAL)
 logger = logging.getLogger(__name__)
 
 # Import from our modules
@@ -31,8 +30,7 @@ app = FastAPI(title="Alex Researcher Service")
 
 MCP_LOGGING_ENABLED = os.getenv("MCP_LOGGING") == "True"
 
-# Set by Terraform: change researcher_model in terraform/4_researcher/terraform.tfvars
-RESEARCHER_MODEL = os.getenv("RESEARCHER_MODEL", "bedrock/us.amazon.nova-pro-v1:0")
+RESEARCHER_MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 
 
 def _trim_for_log(value: Any, max_length: int = 1500) -> str:
@@ -82,19 +80,12 @@ async def run_research_agent(topic: str = None) -> str:
             _trim_for_log(query, max_length=500),
         )
 
-    region = os.environ.get("BEDROCK_REGION", "us-west-2")
-    os.environ["AWS_REGION_NAME"] = region
-    os.environ["AWS_REGION"] = region
-    os.environ["AWS_DEFAULT_REGION"] = region
-    model = LitellmModel(model=RESEARCHER_MODEL)
+    model = RESEARCHER_MODEL
 
     if MCP_LOGGING_ENABLED:
         logger.info(
-            "Research agent runtime model=%s aws_region=%s aws_default_region=%s aws_region_name=%s playwright_logging=%s",
+            "Research agent runtime model=%s playwright_logging=%s",
             RESEARCHER_MODEL,
-            os.environ.get("AWS_REGION"),
-            os.environ.get("AWS_DEFAULT_REGION"),
-            os.environ.get("AWS_REGION_NAME"),
             os.environ.get("DEBUG"),
         )
 
@@ -107,6 +98,7 @@ async def run_research_agent(topic: str = None) -> str:
                 name="Alex Investment Researcher",
                 instructions=get_agent_instructions(),
                 model=model,
+                model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
                 tools=[ingest_financial_document],
                 mcp_servers=[playwright_mcp],
             )
@@ -207,73 +199,34 @@ async def health():
         "timestamp": datetime.now(UTC).isoformat(),
         "debug_container": container_indicators,
         "aws_region": os.environ.get("AWS_DEFAULT_REGION", "not set"),
-        "bedrock_model": RESEARCHER_MODEL,
+        "openai_model": RESEARCHER_MODEL,
         "mcp_logging_enabled": MCP_LOGGING_ENABLED,
     }
 
 
-@app.get("/test-bedrock")
-async def test_bedrock():
-    """Test Bedrock connection directly."""
+@app.get("/test-openai")
+async def test_openai():
+    """Test the configured OpenAI model."""
     try:
-        import boto3
-
-        region = os.environ.get("BEDROCK_REGION", "us-west-2")
-
-        os.environ["AWS_REGION_NAME"] = region
-        os.environ["AWS_REGION"] = region
-        os.environ["AWS_DEFAULT_REGION"] = region
-
-        session = boto3.Session()
-        actual_region = session.region_name
-
-        client = boto3.client("bedrock-runtime", region_name=region)
-
-        try:
-            bedrock_client = boto3.client("bedrock", region_name=region)
-            models = bedrock_client.list_foundation_models()
-            openai_models = [
-                m["modelId"] for m in models["modelSummaries"] if "openai" in m["modelId"].lower()
-            ]
-        except Exception as list_error:
-            openai_models = f"Error listing: {str(list_error)}"
-
-        model = LitellmModel(model=RESEARCHER_MODEL)
-
         agent = Agent(
             name="Test Agent",
             instructions="You are a helpful assistant. Be very brief.",
-            model=model,
+            model=RESEARCHER_MODEL,
+            model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
         )
 
         result = await Runner.run(agent, input="Say hello in 5 words or less", max_turns=1)
 
         return {
             "status": "success",
-            "model": str(model.model),  # Use actual model from LitellmModel
-            "region": actual_region,
+            "model": RESEARCHER_MODEL,
             "response": result.final_output,
-            "debug": {
-                "boto3_session_region": actual_region,
-                "available_openai_models": openai_models,
-            },
         }
     except Exception as e:
-        import traceback
-
         return {
             "status": "error",
             "error": str(e),
             "type": type(e).__name__,
-            "traceback": traceback.format_exc(),
-            "debug": {
-                "boto3_session_region": session.region_name if "session" in locals() else "unknown",
-                "env_vars": {
-                    "AWS_REGION_NAME": os.environ.get("AWS_REGION_NAME"),
-                    "AWS_REGION": os.environ.get("AWS_REGION"),
-                    "AWS_DEFAULT_REGION": os.environ.get("AWS_DEFAULT_REGION"),
-                },
-            },
         }
 
 

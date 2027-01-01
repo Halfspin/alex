@@ -8,9 +8,10 @@ import asyncio
 import logging
 from typing import Dict, Any
 
-from agents import Agent, Runner, trace
+from agents import Agent, ModelSettings, OpenAIResponsesModel, Runner, trace
+from openai.types.shared import Reasoning
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-from litellm.exceptions import RateLimitError
+from openai import AsyncOpenAI, RateLimitError
 
 try:
     from dotenv import load_dotenv
@@ -42,17 +43,20 @@ async def run_charter_agent(job_id: str, portfolio_data: Dict[str, Any], db=None
     
     # Run agent - no tools, no context
     with trace("Charter Agent"):
-        agent = Agent(
-            name="Chart Maker",
-            instructions=CHARTER_INSTRUCTIONS,
-            model=model
-        )
-        
-        result = await Runner.run(
-            agent,
-            input=task,
-            max_turns=5  # Reduced since we expect one-shot JSON response
-        )
+        # Keep the HTTP client and its connections within this invocation's event loop.
+        async with AsyncOpenAI() as client:
+            agent = Agent(
+                model_settings=ModelSettings(reasoning=Reasoning(effort="none")),
+                name="Chart Maker",
+                instructions=CHARTER_INSTRUCTIONS,
+                model=OpenAIResponsesModel(model=model, openai_client=client),
+            )
+
+            result = await Runner.run(
+                agent,
+                input=task,
+                max_turns=5  # Reduced since we expect one-shot JSON response
+            )
         
         # Extract and parse JSON from the output
         output = result.final_output
